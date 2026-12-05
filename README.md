@@ -236,7 +236,7 @@ Run all tests:
 
 Current test status:
 
-- 28 tests executed
+- 30 tests executed
 - 0 failures
 - 0 errors
 
