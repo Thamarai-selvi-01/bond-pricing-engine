@@ -8,6 +8,9 @@ import com.yubi.bondpricing.pricing.PresentValueCalculator;
 import com.yubi.bondpricing.risk.BondRiskCalculator;
 import com.yubi.bondpricing.risk.YieldToMaturityCalculator;
 import com.yubi.bondpricing.schedule.CashFlowGenerator;
+import com.yubi.bondpricing.marketdata.MarketDataProvider;
+import com.yubi.bondpricing.marketdata.SampleMarketDataProvider;
+import com.yubi.bondpricing.demand.PriceElasticityCalculator;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -63,5 +66,14 @@ public class PricingConfiguration {
                 bondRiskCalculator
         );
     }
+    @Bean
+public MarketDataProvider marketDataProvider() {
+    return new SampleMarketDataProvider();
+}
+
+@Bean
+public PriceElasticityCalculator priceElasticityCalculator() {
+    return new PriceElasticityCalculator();
+}
 }
 

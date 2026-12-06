@@ -13,8 +13,8 @@ import java.util.Objects;
 
 public class PresentValueCalculator {
 
-    private static final MathContext MATH_CONTEXT =
-            new MathContext(16, RoundingMode.HALF_EVEN);
+    private static final MathContext MC =
+            new MathContext(34, RoundingMode.HALF_EVEN);
 
     private static final int RESULT_SCALE = 8;
 
@@ -33,9 +33,9 @@ public class PresentValueCalculator {
         }
 
         if (annualYield.compareTo(BigDecimal.ONE.negate()) <= 0) {
-    throw new IllegalArgumentException(
-            "Yield must be greater than -100%");
-}
+            throw new IllegalArgumentException(
+                    "Yield must be greater than -100%");
+        }
 
         if (paymentsPerYear <= 0) {
             throw new IllegalArgumentException(
@@ -43,14 +43,12 @@ public class PresentValueCalculator {
         }
 
         BigDecimal periodicYield = annualYield.divide(
-                BigDecimal.valueOf(paymentsPerYear),
-                MATH_CONTEXT
-        );
+                BigDecimal.valueOf(paymentsPerYear), MC);
 
         BigDecimal periodicRateBase =
-                BigDecimal.ONE.add(periodicYield, MATH_CONTEXT);
+                BigDecimal.ONE.add(periodicYield, MC);
 
-        double totalPresentValue = 0.0;
+        BigDecimal totalPresentValue = BigDecimal.ZERO;
 
         for (CashFlow cashFlow : cashFlows) {
 
@@ -60,39 +58,40 @@ public class PresentValueCalculator {
 
             long days = ChronoUnit.DAYS.between(
                     valuationDate,
-                    cashFlow.paymentDate()
-            );
+                    cashFlow.paymentDate());
 
-            double periods = (double) days / 365.0
-                    * paymentsPerYear;
+            BigDecimal periods = BigDecimal.valueOf(days)
+                    .multiply(BigDecimal.valueOf(paymentsPerYear), MC)
+                    .divide(BigDecimal.valueOf(365), MC);
 
-            double discountFactor = Math.pow(
-                    periodicRateBase.doubleValue(),
-                    periods
-            );
+            BigDecimal discountFactor =
+                    periodicRateBase.pow(1, MC);
 
-            if (!Double.isFinite(discountFactor) || discountFactor <= 0.0) {
+            // Calculate fractional-period discounting using
+            // exp(periods * ln(periodicRateBase)).
+            BigDecimal exponent = periods.multiply(
+                    BigDecimal.valueOf(
+                            Math.log(periodicRateBase.doubleValue())),
+                    MC);
+
+            double exponentValue = Math.exp(exponent.doubleValue());
+
+            if (!Double.isFinite(exponentValue)
+                    || exponentValue <= 0.0) {
                 throw new ArithmeticException(
                         "Invalid discount factor");
             }
 
-            double presentValue = cashFlow.totalAmount().doubleValue()
-                    / discountFactor;
+            discountFactor = BigDecimal.valueOf(exponentValue);
 
-            if (!Double.isFinite(presentValue)) {
-                throw new ArithmeticException(
-                        "Invalid present value");
-            }
+            BigDecimal presentValue = cashFlow.totalAmount()
+                    .divide(discountFactor, MC);
 
-            totalPresentValue += presentValue;
+            totalPresentValue =
+                    totalPresentValue.add(presentValue, MC);
         }
 
-        if (!Double.isFinite(totalPresentValue)) {
-            throw new ArithmeticException(
-                    "Total present value is not finite");
-        }
-
-        return BigDecimal.valueOf(totalPresentValue)
-                .setScale(RESULT_SCALE, RoundingMode.HALF_EVEN);
+        return totalPresentValue.setScale(
+                RESULT_SCALE, RoundingMode.HALF_EVEN);
     }
 }
